@@ -13,6 +13,36 @@ import time
 import random
 import openai
 
+# Match compound symbols (m_e, R_\infty) before single letters. Consume
+# other LaTeX commands as a whole so that e.g. \theta does not contribute h.
+_CONSTANT_TOKEN = re.compile(
+    r"(" + "|".join(map(re.escape, sorted(PHY_CONST, key=len, reverse=True)))
+    + r")|\\[a-zA-Z]+"
+)
+
+
+def _physical_constants(answer):
+    if re.fullmatch(r"[+-]?(?:\d+\.?\d*|\.\d+)[eE][+-]?\d+", answer):
+        return set()  # Scientific notation, not a factor of e.
+    return {
+        token.replace("{", "").replace("}", "")
+        for token in _CONSTANT_TOKEN.findall(answer) if token
+    }
+
+
+def _constants_preserved(pred, gold):
+    # A permissive parser may stop at a prefix or compare only the RHS.
+    # When constants differ, require evidence that they actually cancel.
+    changed = _physical_constants(pred) ^ _physical_constants(gold)
+    if not changed:
+        return True
+    left, right = parse_latex(pred), parse_latex(gold)
+    if not isinstance(left, sp.Expr) or not isinstance(right, sp.Expr):
+        return False
+    parsed = left.free_symbols ^ right.free_symbols
+    return all(parse_latex(c) in parsed for c in changed) and simplify(left - right) == 0
+
+
 def initialize_client():
     global client
     httpx_client = httpx.Client(verify=False)
@@ -65,7 +95,12 @@ class Judger:
         final_answer = final_answer.strip("$")
         final_answer = final_answer.strip()
         final_answer = final_answer.replace("\\,", " ")
-        #print(final_answer)
+        # Keep a space-separated constant from merging into a LaTeX command
+        # when _strip_string removes spaces, e.g. "\pi h" becoming "\pih".
+        final_answer = re.sub(
+            r"(\\[a-zA-Z]+) +([GReh](?!_)|m_(?:[epn]|\{[epn]\}))",
+            r"\1{\2}", final_answer,
+        )
         final_answer = _strip_string(final_answer)
         return final_answer.rstrip("\\")
     
@@ -353,6 +388,12 @@ class Judger:
             return expression.strip()
         exp1 = extract_expression(pred)
         exp2 = extract_expression(gold)
+        # Compare a whole expression multiplied by one without asking
+        # SymPy to parse unsupported notation inside the parentheses.
+        for outer, inner in ((exp1, exp2), (exp2, exp1)):
+            unit = re.fullmatch(r"1(?:\\cdot|\\times|\*)\((.+)\)", outer)
+            if unit and unit.group(1) == inner:
+                return True
         expr1_sym = sympify(parse_latex(exp1))
         expr2_sym = sympify(parse_latex(exp2))
         #print(expr1_sym)
@@ -480,10 +521,6 @@ class Judger:
 
         extracted_pred = [self.normalize_answer(item) if type(item) == str else item for item in extracted_pred]
         gold = [self.normalize_answer(item) if type(item) == str else item for item in gold]
-        #print(extracted_pred)
-        #print(gold)
-        #print(self.remove_const(extracted_pred[0]))
-        #print(self.remove_const(gold[0]))
         # 判断两个列表中的元素是否可以两两配对，并且两两相等，由此支持多个回答的比较
         idx = -1
         while len(gold) != 0:
@@ -564,27 +601,13 @@ class Judger:
         for answer_type in answer_type_list:
             try:
                 signal.alarm(5)
-                if self.judgment_methods[answer_type](pred, gold) or self.judgment_methods[answer_type](self.remove_const(pred), self.remove_const(gold)):
-                    signal.alarm(0)
-                    return True
-                signal.alarm(0)
-            except Exception as e:
-                #print(e)
-                pass
+                if self.judgment_methods[answer_type](pred, gold):
+                    return answer_type in ("MC", "TF") or _constants_preserved(pred, gold)
+            except Exception:
+                continue
             finally:
                 signal.alarm(0)
         return False
-
-    def remove_const(self, input_string):
-        for constant in PHY_CONST:
-            # Escape any special characters in the constant for safe regex replacement
-            #escaped_constant = re.escape(constant)
-            #input_string = re.sub(r"\b{escaped_constant}\b", "1", input_string)
-            input_string = input_string.replace(constant, "")
-        if input_string.strip() == "":
-            input_string = "1"
-        # Remove extra spaces or unwanted artifacts from the string
-        return re.sub(r"\s+", " ", input_string).strip()
 
     def sympy_sub_pi(self, expression_sympy):
         return expression_sympy.subs(self.pi, math.pi)
