@@ -14,13 +14,14 @@
 
 ## 🔥News
 
+- *2026-12-14* — We released [UGPhysics v1.1](https://huggingface.co/datasets/UGPhysics/ugphysics/tree/v1.1) with revisions to 344 problems in both English and Chinese. We corrected answer keys, replaced mismatched solutions, added missing context and reconstructed some multiple-choice questions. We removed three problems with insufficient information (IDs 1007, 2771 and 3820), leaving **5,517 problems** with their original IDs. For reproducibility, please report the dataset revision and use the [previous revision](https://huggingface.co/datasets/UGPhysics/ugphysics/tree/523e71bc4e33356bb19de4af38c128796e8a8770) for earlier experiments. Thanks to [MurrayC7 and nickvash-FP](https://github.com/YangLabHKUST/UGPhysics/issues/3), [SpiritsYouthHarmony](https://github.com/YangLabHKUST/UGPhysics/issues/5), [nadeaujonny](https://github.com/YangLabHKUST/UGPhysics/issues/6) and [NotUnHackable](https://huggingface.co/datasets/UGPhysics/ugphysics/discussions/2) for reporting these issues.
 - *2025-05-01*: UGPhysics is accepted to ICML 2025.
 - *2025-02-01*: We have released the UGPhysics dataset and Our Paper on Arxiv.
 
 ------
 
 
-*UGPhysics is a large-scale and comprehensive benchmark tailored for evaluating the physics problem-solving abilities of LLMs across multiple UnderGraduate-level Physics (UGPhysics) disciplines, comprising 5,520 distinct problems in three main domains, 13 core subjects, and 59 key topics.*
+*UGPhysics is a large-scale and comprehensive benchmark tailored for evaluating the physics problem-solving abilities of LLMs across multiple UnderGraduate-level Physics (UGPhysics) disciplines, comprising 5,517 distinct problems in three main domains, 13 core subjects, and 59 key topics.*
 
 ![HeadPicture](./imgs/overview.jpg)
 
